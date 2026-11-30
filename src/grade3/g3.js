@@ -7,7 +7,8 @@
      （入力に なったら もどさない。おうちの ひと・子どもが スタート画面で「えらぶ もんだいに する」で もどせる）
    - ヒントを つかっても ポイント（★）は かわらない
    - セーブ：grade3 = { units:{ div|dec|frac: { rounds, good, input, explored, best } },
-                       daily:{ lastDate, bestSec, history, notebook } }
+                       daily:{ lastDate, bestSec, history, notebook },
+                       present:{ rounds, tutorial, best } }（プレゼントカード。present/present.js）
      ドラゴン・れんぞく日数・スタンプ（カレンダー）は 2年生と おなじ daily（dragon.js の applyCompletion）を つかう
      → 2年生版と 3年生版を 同じ日に やっても、そだつのは 1日1かい ぶん
    画面や JSX を ふくまないので、node から そのまま テストできる
@@ -17,6 +18,7 @@ import { G2, makeOne } from "../dailyCore.js";
 const REVIEW_MAX = 4;                   // 毎日計算：1日に まぜる ノートの おさらい（さいだい。2年生と おなじ）
 import { growNet, pickDims, CUBE } from "../fairy/hako.js";
 import { makeYomi3 } from "./yomi3.js";
+import { EMPTY_PRESENT, normalizePresent } from "../present/present.js";
 
 export const UNITS = ["div", "dec", "frac"];
 export const UNIT_INFO = {
@@ -166,7 +168,7 @@ export function makeFairy(r = Math.random) {
 
 /* ============================ セーブ ============================ */
 const EMPTY_UNIT = { rounds: 0, good: 0, input: false, explored: false, best: null };
-export const EMPTY_G3 = { units: {}, daily: { lastDate: null, bestSec: null, history: [], notebook: {} } };
+export const EMPTY_G3 = { units: {}, daily: { lastDate: null, bestSec: null, history: [], notebook: {} }, present: EMPTY_PRESENT };
 // 古い セーブ・バックアップコード（grade3 が ない／こわれている）でも うごくように おぎなう
 export function normalizeGrade3(g) {
   const src = g && typeof g === "object" ? g : {};
@@ -178,6 +180,7 @@ export function normalizeGrade3(g) {
   const d = src.daily && typeof src.daily === "object" ? src.daily : {};
   return {
     units,
+    present: normalizePresent(src.present),     // プレゼントカード（無い セーブは さいしょから）
     daily: {
       lastDate: typeof d.lastDate === "string" ? d.lastDate : null,
       bestSec: typeof d.bestSec === "number" ? d.bestSec : null,

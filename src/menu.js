@@ -12,8 +12,8 @@ export const MENU_GROUPS = [
   { id: "g2", label: "2ねんせい", sub: "まいにち けいさん・くりあがり・くりさがり・九九・ひっさん・おはなし", icon: "📘", color: "#4A86C5", bg: "#EAF3FF",
     items: ["daily", "addCarry", "subBorrow", "kuku", "write", "story"] },
   // 3年生：ボタンの 字は 漢字（1・2年生の 字は かえない）
-  { id: "g3", label: "3年生", sub: "わり算・小数・分数・毎日計算", icon: "📗", color: "#7C5CC4", bg: "#F3EEFF",
-    items: ["div", "dec", "frac", "daily3"] },
+  { id: "g3", label: "3年生", sub: "わり算・小数・分数・プレゼントカード・毎日計算", icon: "📗", color: "#7C5CC4", bg: "#F3EEFF",
+    items: ["div", "dec", "frac", "present", "daily3"] },
   // id は "challenge" の まま（セーブの menuGroup を こわさない）。名前だけ かえた
   { id: "challenge", label: "かたち・かさ チャレンジ", sub: "ようせいの くに・ドラゴン", icon: "🏆", color: "#E8721C", bg: "#FFF3E6", art: true,
     items: ["fairy", "dragon"] },
@@ -27,6 +27,7 @@ export const EXTRA_ITEMS = {
   div: { label: "わり算", sub: "クッキーを 同じ数ずつ くばろう", icon: "🍪", accent: "#F2B880" },
   dec: { label: "小数", sub: "0.1Lずつ ジュースを そそごう", icon: "🧃", accent: "#FFA94D" },
   frac: { label: "分数", sub: "ケーキや ピザを 同じ 大きさに わけよう", icon: "🍰", accent: "#FF9EC4" },
+  present: { label: "プレゼントカード", sub: "11〜19の かけ算を カードで 3ステップ", icon: "🎁", accent: "#FFC94D" },
   daily3: { label: "毎日計算", sub: "1日10もん・3年生の けいさん（ドラゴンも そだつ）", icon: "📅", accent: "#B49CF0" },
 };
 /* メニューで だけ 説明を かえる もの（モードの 中身は かえない） */
@@ -48,6 +49,7 @@ export const ITEM_TARGET = {
   div: { screen: "g3unit", unit: "div" },
   dec: { screen: "g3unit", unit: "dec" },
   frac: { screen: "g3unit", unit: "frac" },
+  present: { screen: "present" },
   daily3: { screen: "daily3" },
 };
 

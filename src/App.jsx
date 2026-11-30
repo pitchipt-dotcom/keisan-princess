@@ -25,6 +25,7 @@ import { normalizeGrade3 } from "./grade3/g3.js";
 // はじめて あそんだ 日（セーブの firstPlayedAt。docs/first-played.md）
 import { resolveFirstPlayed, firstPlayedFromSave, earlierFirstPlayed, fmtFirstPlayed } from "./firstPlayed.js";
 const Grade3Unit = React.lazy(() => import("./grade3/Grade3Unit.jsx").then((m) => ({ default: m.Grade3Unit })));
+const PresentCard = React.lazy(() => import("./present/PresentCard.jsx").then((m) => ({ default: m.PresentCard })));
 const Daily3Play = React.lazy(() => import("./grade3/Daily3.jsx").then((m) => ({ default: m.Daily3Play })));
 
 // 開発時だけ：?today=YYYY-MM-DD か window.__setToday("YYYY-MM-DD") で「きょう」を さしかえて テストできる
@@ -1650,8 +1651,8 @@ export default function App() {
         {screen !== "title" && (
           <div className="kk-bar">
             {/* 3年生の 画面は 下の「もどる」だけ（答えの ボタンから はなれた ところ）。上は 場所だけ とって ★を まん中に */}
-            {screen === "g3unit" || screen === "daily3" ? <span className="kk-icon-btn kk-icon-spacer" aria-hidden="true">‹ もどる</span> :
-            <button className="kk-icon-btn" onClick={() => { SFX.tap(sound); if (screen === "dressup") setScreen("collection"); else if (screen === "collection") setScreen(q ? "play" : "mode"); else if (screen === "select") setScreen("title"); else if (screen === "daily" || screen === "daily3" || screen === "g3unit") exitDaily(); else if (screen === "mode") setScreen("select"); else if (screen === "group") setScreen("mode"); else if (screen === "report") setScreen("mode"); else goMenu(); }} aria-label="もどる">‹ もどる</button>}
+            {screen === "g3unit" || screen === "daily3" || screen === "present" ? <span className="kk-icon-btn kk-icon-spacer" aria-hidden="true">‹ もどる</span> :
+            <button className="kk-icon-btn" onClick={() => { SFX.tap(sound); if (screen === "dressup") setScreen("collection"); else if (screen === "collection") setScreen(q ? "play" : "mode"); else if (screen === "select") setScreen("title"); else if (screen === "daily" || screen === "daily3" || screen === "g3unit" || screen === "present") exitDaily(); else if (screen === "mode") setScreen("select"); else if (screen === "group") setScreen("mode"); else if (screen === "report") setScreen("mode"); else goMenu(); }} aria-label="もどる">‹ もどる</button>}
             <div className="kk-bar-mid">
               <span className="kk-dust">★ {stardust}</span>
             </div>
@@ -1849,6 +1850,25 @@ export default function App() {
           <React.Suspense fallback={<div className="kk-h2" style={{ marginTop: 40 }}>よみこみちゅう…</div>}>
             <Grade3Unit key={g3Unit} unit={g3Unit} grade3={grade3}
               character={(mood, size = 104, cheer = false) => <DressedCharacter character={charKey} mood={mood} size={size} equipped={myEquipped} cheer={cheer} />}
+              sfx={{ tap: () => SFX.tap(sound), correct: () => SFX.correct(sound), wrong: () => SFX.wrong(sound) }}
+              onSave={(ng) => { setGrade3(ng); persist({ grade3: ng }); }}
+              onComplete={(ng, gain) => {
+                const nv = stardust + gain;
+                const owed = Math.floor(nv / PULL_COST) - Math.floor(stardust / PULL_COST);
+                if (owed > 0) setPulls((p) => p + owed);
+                setGrade3(ng); setStardust(nv);
+                persist({ grade3: ng, stardust: nv });
+              }}
+              onExit={() => { SFX.tap(sound); exitDaily(); }} />
+          </React.Suspense>
+        )}
+
+        {/* ---------- 3年生：プレゼントカード（★と コーデだけ。ドラゴンは そだたない） ---------- */}
+        {screen === "present" && (
+          <React.Suspense fallback={<div className="kk-h2" style={{ marginTop: 40 }}>よみこみちゅう…</div>}>
+            <PresentCard grade3={grade3} banana={charKey === "gorilla"}
+              character={(mood, size = 104, cheer = false) => <DressedCharacter character={charKey} mood={mood} size={size} equipped={myEquipped} cheer={cheer} />}
+              friend={(mood, size) => <DressedCharacter character={charKey === "witch" ? "mermaid" : "witch"} mood={mood} size={size} />}
               sfx={{ tap: () => SFX.tap(sound), correct: () => SFX.correct(sound), wrong: () => SFX.wrong(sound) }}
               onSave={(ng) => { setGrade3(ng); persist({ grade3: ng }); }}
               onComplete={(ng, gain) => {
