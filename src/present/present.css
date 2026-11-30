@@ -1,0 +1,112 @@
+/* ===== プレゼントカード（3年生） =====
+   一の位の 色：左の カード＝みどり（まる）／右の カード＝オレンジ（しかく）。テーマが かわっても おなじ */
+.pc-cols{display:flex; flex-direction:column; align-items:center; gap:10px; width:100%;}
+.pc-board, .pc-work{display:flex; flex-direction:column; align-items:center; gap:8px; width:100%; min-width:0;}
+
+.pc-da, .pc-db{display:inline-block; min-width:1.15em; line-height:1.15; text-align:center; border:3px solid currentColor;}
+.pc-da{color:#1F7A5A; background:#E6F6EF; border-radius:50%;}
+.pc-db{color:#A85200; background:#FFF0DC; border-radius:6px;}
+
+.pc-formula{font-family:'Mochiy Pop One'; font-size:34px; color:var(--night); background:#fff; border:3px solid var(--lav); border-radius:18px; padding:4px 18px; white-space:nowrap;}
+.pc-formula b{font-weight:400; color:var(--rose-deep);}
+.pc-formula-wait{opacity:.4;}
+.pc-formula-look .pc-da, .pc-formula-look .pc-db{animation:pc-pulse 1s ease-in-out infinite;}
+@keyframes pc-pulse{50%{transform:scale(1.2);}}
+
+.pc-steps{display:flex; gap:4px; list-style:none; margin:0; padding:0; width:100%; justify-content:center;}
+.pc-steps li{flex:1 1 0; font-weight:900; font-size:13px; line-height:1.4; color:var(--plum-soft); background:rgba(255,255,255,.6); border:2px solid transparent; border-radius:10px; padding:3px 2px; display:flex; align-items:center; justify-content:center;}
+.pc-steps li.pc-step-now{color:var(--night); background:#fff; border-color:var(--rose);}
+.pc-steps li.pc-step-done{color:#1F7A5A; background:#E6F6EF;}
+
+/* 2まいの カードと、その下の 2人 */
+.pc-table{display:flex; justify-content:center; gap:28px; width:100%;}
+.pc-seat{display:flex; flex-direction:column; align-items:center; gap:4px; width:128px;}
+.pc-chara{height:78px; display:flex; align-items:flex-end; justify-content:center;}
+.pc-card{position:relative; width:118px; height:140px; border-radius:16px; border:3px solid var(--lav); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+  font-family:'Mochiy Pop One'; color:var(--night); padding:0; box-shadow:0 5px 0 rgba(var(--lav-rgb),.55); touch-action:manipulation;}
+.pc-card:disabled{cursor:default; color:var(--night); opacity:1;}
+.pc-card-open{background:#fff; animation:pc-flip .35s ease-out;}
+.pc-card-back{cursor:pointer; background:repeating-linear-gradient(45deg, var(--lav) 0 10px, color-mix(in srgb, var(--lav) 60%, #fff) 10px 20px);}
+.pc-back-mark{font-size:44px; color:#fff; text-shadow:0 2px 4px rgba(var(--night-rgb),.35);}
+@keyframes pc-flip{from{transform:rotateY(90deg);}}
+.pc-num{font-size:46px; line-height:1.1; white-space:nowrap; display:inline-flex; align-items:center;}
+.pc-got{display:flex; align-items:center; gap:2px; font-size:22px; color:#A85200;}
+
+/* プレゼント（はこ）と バナナ */
+.pc-gift{position:relative; display:inline-flex; align-items:center; justify-content:center; font-family:'Mochiy Pop One'; color:#A85200; pointer-events:none;}
+.pc-gift b{font-weight:400; position:relative; z-index:1; line-height:1;}
+.pc-gift-box{width:44px; height:40px; background:#FFF0DC; border:3px solid #A85200; border-radius:8px;}
+.pc-gift-box b{font-size:28px;}
+.pc-bow{position:absolute; left:50%; top:-12px; width:30px; height:12px; transform:translateX(-50%);}
+.pc-bow::before, .pc-bow::after{content:""; position:absolute; top:0; width:13px; height:7px; border:3px solid var(--gold-deep); border-radius:50%; background:var(--gold);}
+.pc-bow::before{left:0; transform:rotate(20deg);}
+.pc-bow::after{right:0; transform:rotate(-20deg);}
+.pc-gift-banana{width:56px; height:56px;}
+.pc-gift-banana i{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-style:normal; font-size:46px; line-height:1;}
+.pc-gift-banana b{font-size:22px; background:#fff; border:2px solid #A85200; border-radius:8px; padding:1px 5px; align-self:flex-end; margin-left:18px;}
+.pc-got .pc-gift{transform:scale(.78);}
+
+/* つまんで はこぶ 数字（指で おしやすい 大きさ） */
+.pc-slot{display:inline-block; width:58px; height:62px;}
+.pc-handle{width:58px; height:62px; display:flex; align-items:center; justify-content:center; background:none; border:none; padding:0; cursor:grab; touch-action:none; position:relative; z-index:5;
+  user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; animation:pc-wiggle 1.4s ease-in-out infinite;}
+.pc-handle-drag{animation:none; cursor:grabbing; z-index:30;}
+.pc-handle-fly{animation:none; transition:transform .6s cubic-bezier(.4,-.2,.5,1); z-index:30;}
+@keyframes pc-wiggle{0%,70%,100%{rotate:0deg;} 76%{rotate:-9deg;} 84%{rotate:9deg;} 92%{rotate:-5deg;}}
+
+/* こたえる ところ */
+.pc-teach{width:100%; font-weight:900; font-size:15px; line-height:1.6; color:var(--night); background:#FFF8E1; border:2px solid var(--gold); border-radius:14px; padding:8px 12px;}
+.pc-guide{font-weight:900; font-size:19px; line-height:1.7; color:var(--night); text-wrap:balance; word-break:auto-phrase;}
+.pc-origin{font-family:'Mochiy Pop One'; white-space:nowrap; background:#fff; border-radius:10px; padding:2px 6px;}
+.pc-guide .pc-da, .pc-guide .pc-db{font-family:'Mochiy Pop One';}
+.pc-log{list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; justify-content:center; gap:4px 14px; font-weight:900; font-size:15px; color:var(--plum-soft);}
+.pc-log b{font-family:'Mochiy Pop One'; font-weight:400; color:var(--night); display:inline-block;}
+.pc-log .pc-da, .pc-log .pc-db{border-width:2px;}
+.pc-eq{font-family:'Mochiy Pop One'; font-size:clamp(26px, 8.4vw, 34px); color:var(--night); white-space:nowrap; display:flex; align-items:center; justify-content:center; gap:6px; scroll-margin-top:12px;}
+.pc-fly{display:inline-block; position:relative; z-index:10;}
+.pc-ans{min-width:2.4em; text-align:center; background:#fff; border:3px solid var(--rose); border-radius:12px; padding:0 6px; color:var(--rose-deep);}
+.pc-ans-empty{color:var(--lav);}
+.pc-ans-ok{border-color:#2FAF8E; color:#1F7A5A;}
+.pc-again{display:block; font-size:16px; color:var(--night);}
+.pc-work .dm-keys{max-width:380px;}
+
+/* よこむき：左に カード、右に こたえる ところ */
+@media (orientation: landscape) and (min-width:600px){
+  .kk-frame:has(.pc-scope){max-width:880px;}
+  .pc-cols{flex-direction:row; align-items:flex-start; gap:20px;}
+  .pc-board, .pc-work{flex:1 1 0;}
+}
+/* よこむきの スマホ：たてが みじかいので つめる */
+@media (orientation: landscape) and (max-height:500px){
+  .pc-formula{font-size:26px; padding:2px 14px;}
+  .pc-card{width:104px; height:108px;}
+  .pc-num{font-size:38px;}
+  .pc-chara{height:60px;}
+  .pc-chara > *{transform:scale(.76); transform-origin:bottom center;}
+  .pc-guide{font-size:16px;}
+  .pc-log{font-size:13px;}
+  .pc-eq{font-size:26px;}
+  .pc-work .dm-keys{gap:6px;}
+  .pc-work .dm-key{min-height:42px; height:42px; font-size:22px;}
+  .pc-work .dm-key-ok, .pc-work .dm-key-del{font-size:17px;}
+}
+/* たてが みじかい・せまい スマホ */
+@media (orientation: portrait) and (max-height:760px){
+  .pc-card{height:112px;}
+  .pc-chara{height:58px;}
+  .pc-chara > *{transform:scale(.72); transform-origin:bottom center;}
+  .pc-formula{font-size:28px;}
+}
+/* タブレット：大きく */
+@media (min-width:700px) and (min-height:700px){
+  .pc-card{width:140px; height:168px;}
+  .pc-seat{width:150px;}
+  .pc-num{font-size:56px;}
+  .pc-chara{height:96px;}
+  .pc-chara > *{transform:scale(1.25); transform-origin:bottom center;}
+}
+
+@media (prefers-reduced-motion: reduce){
+  .pc-card-open, .pc-handle, .pc-formula-look .pc-da, .pc-formula-look .pc-db{animation:none;}
+  .pc-handle-fly{transition:none;}
+}
