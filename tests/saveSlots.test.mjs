@@ -112,11 +112,14 @@ test("キャラ変更の ふしめ：★の るいけいで 1かい、さらに 
   assert.equal(needsChangeNotice(3000, 1, 1), true); assert.equal(needsChangeNotice(3000, 1, 2), false);
 });
 
-test("名前は ひらがな：カタカナは ひらがなに、漢字・英数・記号は けす、6もじまで", () => {
+test("名前：ひらがな・カタカナ・漢字・英字・数字が つかえる。記号・空白・絵文字は けす。8もじまで", () => {
   assert.equal(normalizeName("ゆうき"), "ゆうき");
-  assert.equal(normalizeName("ユウキ"), "ゆうき");
-  assert.equal(normalizeName("ゆう鬼abc 12！"), "ゆう");
-  assert.equal(normalizeName("らーめんだいすきだよ"), "らーめんだい");
+  assert.equal(normalizeName("ユウキ"), "ユウキ");
+  assert.equal(normalizeName("優希"), "優希");
+  assert.equal(normalizeName("Yuki"), "Yuki");
+  assert.equal(normalizeName("ｙｕｋｉ１２"), "yuki12", "全角の 英数は 半角に");
+  assert.equal(normalizeName(" ゆう き！😀✦-_ "), "ゆうき");
+  assert.equal(normalizeName("らーめんだいすきだよ"), "らーめんだいすき");
   assert.equal(normalizeName(undefined), "");
 });
 
@@ -173,8 +176,8 @@ test("以前の アプリの コード（スロット情報なし）も 読め�
   const m = await store.readMeta(2); assert.equal(m.name, "ゆ"); assert.equal(m.charChanges, 0);
 });
 
-test("名前を かえる／まえの 名前は ひらがなに そろえる", async () => {
+test("名前を かえる", async () => {
   const { store } = mk({});
-  await createSlot(store, 1, "ユウキ"); assert.equal((await store.readMeta(1)).name, "ゆうき");
+  await createSlot(store, 1, "ユウキ"); assert.equal((await store.readMeta(1)).name, "ユウキ");
   await renameSlot(store, 1, "さくら"); assert.equal((await store.readMeta(1)).name, "さくら");
 });

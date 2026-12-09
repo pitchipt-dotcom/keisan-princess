@@ -21,16 +21,11 @@ export function changesLeftNow(stardust, used) {
 /* おしらせを まだ 出して いないか（notified = おしらせ した かいすう） */
 export const needsChangeNotice = (stardust, used, notified) => canChangeChar(stardust, used) && (Number(notified) || 0) <= Math.max(0, Math.floor(Number(used) || 0));
 
-/* ---- スロットの 名前：ひらがな（カタカナは ひらがなに なおす。ほかは けす）。さいだい 6もじ ---- */
-export const NAME_MAX = 6;
+/* ---- スロットの 名前：ひらがな・カタカナ・漢字・英字・数字が つかえる（記号・絵文字・空白は けす）。さいだい 8もじ ---- */
+export const NAME_MAX = 8;
 export function normalizeName(s) {
-  let out = "";
-  for (const ch of String(s ?? "")) {
-    const c = ch.codePointAt(0);
-    if (c >= 0x30a1 && c <= 0x30f6) out += String.fromCodePoint(c - 0x60);          // カタカナ → ひらがな
-    else if ((c >= 0x3041 && c <= 0x3096) || c === 0x30fc) out += ch;               // ひらがな・ー
-  }
-  return Array.from(out).slice(0, NAME_MAX).join("");
+  const letters = String(s ?? "").normalize("NFKC").replace(/[^\p{L}\p{N}\p{M}]/gu, "");   // 全角の 英数は 半角に そろう
+  return Array.from(letters).slice(0, NAME_MAX).join("");
 }
 export const slotLabel = (id, name) => (name ? name : `スロット${id}`);
 

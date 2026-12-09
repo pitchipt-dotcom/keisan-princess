@@ -34,12 +34,12 @@ export function SlotSelect({ slots, onEnter, onCreate, onRename, onOpenBackup })
         <div className="sl-panel" role="group" aria-label={panel.mode === "create" ? "あたらしく はじめる" : "なまえを かえる"}>
           <h3>{panel.mode === "create" ? `スロット${panel.id}：なまえを いれてね` : "なまえを かえる"}</h3>
           <input className="sl-input" type="text" lang="ja" inputMode="text" autoComplete="off" autoCapitalize="none" spellCheck={false}
-            value={name} placeholder="ひらがなで" maxLength={composing ? 40 : NAME_MAX} aria-label="なまえ（ひらがな）"
+            value={name} placeholder="なまえ" maxLength={composing ? 40 : NAME_MAX} aria-label="なまえ"
             onCompositionStart={() => setComposing(true)}
             onCompositionEnd={(e) => { setComposing(false); setName(normalizeName(e.target.value)); }}
             onChange={(e) => setName(composing || e.nativeEvent.isComposing ? e.target.value : normalizeName(e.target.value))}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) submit(); }} />
-          <div className="sl-hint">ひらがなで {NAME_MAX}もじまで。あとから かえられるよ</div>
+          <div className="sl-hint">ひらがな・カタカナ・漢字・英字が つかえるよ（{NAME_MAX}もじまで）。あとから かえられるよ</div>
           <button className="kk-big-btn" onClick={submit}>{panel.mode === "create" ? "はじめる ♪" : "これに する"}</button>
           <button className="kk-text-btn" onClick={() => setPanel(null)}>やめる</button>
         </div>
