@@ -23,7 +23,9 @@ const FairyLand = React.lazy(() => import("./fairy/FairyLand.jsx"));
 // 3年生（わり算・小数・分数・毎日計算）
 import { normalizeGrade3 } from "./grade3/g3.js";
 // はじめて あそんだ 日（セーブの firstPlayedAt。docs/first-played.md）
-import { resolveFirstPlayed, firstPlayedFromSave, earlierFirstPlayed, fmtFirstPlayed } from "./firstPlayed.js";
+import { resolveFirstPlayed, fmtFirstPlayed } from "./firstPlayed.js";
+import { canChangeChar, needsChangeNotice, CHAR_CHANGE_AT } from "./slotRules.js";
+import { ParentNotice } from "./SlotUi.jsx";
 const Grade3Unit = React.lazy(() => import("./grade3/Grade3Unit.jsx").then((m) => ({ default: m.Grade3Unit })));
 const PresentCard = React.lazy(() => import("./present/PresentCard.jsx").then((m) => ({ default: m.PresentCard })));
 const Daily3Play = React.lazy(() => import("./grade3/Daily3.jsx").then((m) => ({ default: m.Daily3Play })));
@@ -40,28 +42,9 @@ if (import.meta.env.DEV && typeof window !== "undefined") {
    もんだいをといて「ほしのかけら」をあつめ、まほうのとびらをひらいて
    かわいいおしゃれグッズをあつめよう！
 
-   このファイルは Claude Artifacts 上の storage の代わりに、
-   標準の localStorage を使う storage シムを使っています（スタンドアロン
-   サイトとして Vercel 等にデプロイするため）。
+   セーブは スロット（3つ）ごとに ぜんぶ べつ。保存の しくみは saveStore.js
+   （IndexedDB ＋ localStorage。外へは なにも 送りません）。
    ========================================================================= */
-
-/* ---- localStorage を storage と同じ形のAPIで使うための shim ---- */
-const storage = {
-  async get(key) {
-    try {
-      const v = localStorage.getItem(key);
-      return v === null ? null : { key, value: v };
-    } catch (e) { return null; }
-  },
-  async set(key, value) {
-    try { localStorage.setItem(key, value); return { key, value }; }
-    catch (e) { return null; }
-  },
-  async delete(key) {
-    try { localStorage.removeItem(key); return { key, deleted: true }; }
-    catch (e) { return null; }
-  },
-};
 
 const C = {
   night: "#3A2A6B",
@@ -202,22 +185,6 @@ const SLOT_DEFS_BY_CHAR = {
 };
 
 const PULL_COST = 50;
-const SAVE_KEY = "kukumajo:save:v1";
-const RESET_BACKUP_KEY = "kukumajo:save:v1:pre_reset";
-
-/* ---- バックアップコードの 書き出し／読み込み ---- */
-function encodeSave(data) {
-  try { return btoa(unescape(encodeURIComponent(JSON.stringify(data)))); }
-  catch (e) { return ""; }
-}
-function decodeSave(code) {
-  try {
-    const json = decodeURIComponent(escape(atob(code.trim())));
-    const d = JSON.parse(json);
-    return (d && typeof d === "object") ? d : null;
-  } catch (e) { return null; }
-}
-
 /* ----------------------------- Audio (tiny synth) ----------------------- */
 let _ac = null;
 function ac() {
@@ -1225,7 +1192,10 @@ function MilestoneModal({ milestone: ms0, character, equipped, onClose }) {
 }
 
 /* ============================ メイン ==================================== */
-export default function App() {
+/* slotId：いま あそんでいる スロット（1〜3）。initial：そのスロットの あそびの きろく（まだ 無ければ null）
+   meta：スロットの 名前・キャラ変更の かいすう など。store：saveStore.js。onOpenBackup／onLeave：Root へ ひとつ 戻る
+   セーブは スロットごとに ぜんぶ べつ（ほかの スロットの きろくは よまない・書かない） */
+export default function App({ slotId, initial, meta, store, onOpenBackup, onLeave }) {
   const [screen, setScreen] = useState("title");        // title | mode | play | collection
   const [gameType, setGameType] = useState("kuku");      // kuku | addCarry | subBorrow | make10
   const [mode, setMode] = useState("mix");
@@ -1254,13 +1224,14 @@ export default function App() {
   const [pendingMilestone, setPendingMilestone] = useState(null);
   const [storyMilestone, setStoryMilestone] = useState(null);
   const afterMilestoneRef = useRef(null); // 'dressup' | null
-  const [exportCode, setExportCode] = useState("");
-  const [importCode, setImportCode] = useState("");
-  const [backupMsg, setBackupMsg] = useState("");
   const [wipeOpen, setWipeOpen] = useState(false);       // 「データを すべて けす」の かくにん パネル
   const [wipeText, setWipeText] = useState("");          // おうちの ひとが「けす」と 入力する
 
-  const [characterId, setCharacterId] = useState(null); // witch | mermaid | princess | gorilla
+  const [characterId, setCharacterId] = useState(null); // witch | mermaid | princess | gorilla（スロットごとに さいしょに えらんだ キャラ。★が たまると 1かいずつ かえられる）
+  const [charChanges, setCharChanges] = useState(() => (meta && meta.charChanges) || 0);     // キャラを かえた かいすう
+  const [charNotified, setCharNotified] = useState(() => (meta && meta.charNotified) || 0);  // 「かえられるよ」を おしらせ した かいすう
+  const [changeMode, setChangeMode] = useState(false);   // キャラえらびの 画面が「かえる」ための ものか
+  const [pickChar, setPickChar] = useState(null);        // かくにん中の キャラ
   const [daily, setDaily] = useState(EMPTY_DAILY);       // まいにち けいさん の きろく・まちがいノート
   const [menuGroup, setMenuGroup] = useState(null);
   // ゴリラの ときだけ 背景を 森の 緑に（<html data-chara>）。キャラが きまる 3か所（セーブ・バックアップコード・キャラえらびの タップ）は
@@ -1277,46 +1248,42 @@ export default function App() {
 
   /* ---- load save ---- */
   useEffect(() => preloadArt(), []);
+  useEffect(() => () => { setChara(null); }, []);
   useEffect(() => {
-    let cancel = false;
-    (async () => {
-      try {
-        if (typeof window !== "undefined" && storage) {
-          const r = await storage.get(SAVE_KEY);
-          if (!cancel && r && r.value) {
-            const d = JSON.parse(r.value);
-            setStardust(d.stardust || 0);
-            setCollection(d.collection || {});
-            setMastery(d.mastery || {});
-            setStats(d.stats || { correct: 0, total: 0, best: 0, shines: 0 });
-            if (typeof d.sound === "boolean") setSound(d.sound);
-            setEquipped(d.equipped || {});
-            setSeenMilestones(d.seenMilestones || {});
-            if (d.character) setCharacterId(d.character);
-            setTheme(d.theme);          // 無い セーブは プリンセス
-            if (d.daily) setDaily(normalizeDaily(d.daily));
-            if (d.ohanashi && typeof d.ohanashi === "object") setOhanashi(d.ohanashi);
-            setMenuGroup(normalizeGroup(d.menuGroup));
-            if (d.fairy) { const nf = normalizeFairy(d.fairy); fairyRef.current = nf; setFairy(nf); }
-            setGrade3(normalizeGrade3(d.grade3));   // 無い セーブは さいしょから
-            // はじめて あそんだ 日：まだ 無い セーブは、いちばん古い きろくの 日（無ければ 今）を 入れて すぐ 保存
-            const fp = resolveFirstPlayed(d);
-            setFirstPlayedAt(fp);
-            if (d.firstPlayedAt !== fp) { try { storage.set(SAVE_KEY, JSON.stringify({ ...d, firstPlayedAt: fp })); } catch (e) {} }
-          }
-        }
-      } catch (e) { /* ignore -> in-memory */ }
-      if (!cancel) setLoaded(true);
-    })();
-    return () => { cancel = true; };
-  }, []);
+    const d = initial;
+    try {
+      if (d && typeof d === "object") {
+        setStardust(d.stardust || 0);
+        setCollection(d.collection || {});
+        setMastery(d.mastery || {});
+        setStats(d.stats || { correct: 0, total: 0, best: 0, shines: 0 });
+        if (typeof d.sound === "boolean") setSound(d.sound);
+        setEquipped(d.equipped || {});
+        setSeenMilestones(d.seenMilestones || {});
+        if (d.character) setCharacterId(d.character);
+        setTheme(d.theme);          // 無い セーブは プリンセス
+        if (d.daily) setDaily(normalizeDaily(d.daily));
+        if (d.ohanashi && typeof d.ohanashi === "object") setOhanashi(d.ohanashi);
+        setMenuGroup(normalizeGroup(d.menuGroup));
+        if (d.fairy) { const nf = normalizeFairy(d.fairy); fairyRef.current = nf; setFairy(nf); }
+        setGrade3(normalizeGrade3(d.grade3));   // 無い セーブは さいしょから
+        // はじめて あそんだ 日：まだ 無い セーブは、いちばん古い きろくの 日（無ければ 今）を 入れて すぐ 保存
+        const fp = resolveFirstPlayed(d);
+        setFirstPlayedAt(fp);
+        if (d.firstPlayedAt !== fp) { try { store.writeData(slotId, { ...d, firstPlayedAt: fp }); } catch (e) {} }
+      } else {
+        setTheme(undefined);        // あたらしい スロット：まえの スロットの テーマを もちこまない
+      }
+    } catch (e) { /* ignore -> in-memory */ }
+    setLoaded(true);
+  }, []); // eslint-disable-line
 
   /* ---- persist ---- */
   const persist = useCallback((patch) => {
-    if (typeof window === "undefined" || !storage) return;
+    if (!store) return;
     const data = { stardust, collection, mastery, stats, sound, equipped, character: characterId, seenMilestones, daily, ohanashi, fairy: fairyRef.current, menuGroup, grade3, theme: getTheme(), ...patch, firstPlayedAt: (patch && patch.firstPlayedAt) || firstPlayedAt };
-    try { storage.set(SAVE_KEY, JSON.stringify(data)); } catch (e) {}
-  }, [stardust, collection, mastery, stats, sound, equipped, characterId, seenMilestones, daily, ohanashi, menuGroup, grade3, firstPlayedAt]);
+    try { store.writeData(slotId, data); } catch (e) {}
+  }, [slotId, store, stardust, collection, mastery, stats, sound, equipped, characterId, seenMilestones, daily, ohanashi, menuGroup, grade3, firstPlayedAt]);
 
   /* ---- メニュー：グループ → モード。モードから もどる ときは 入ってきた グループへ ---- */
   const openGroup = (id) => { SFX.tap(sound); setMenuGroup(id); persist({ menuGroup: id }); setScreen("group"); };
@@ -1565,63 +1532,40 @@ export default function App() {
 
   const resetAll = () => {
     if (typeof window !== "undefined" && !window.confirm("コレクションをぜんぶ さいしょから にする？")) return;
-    if (typeof window !== "undefined" && storage) {
-      try { storage.set(RESET_BACKUP_KEY, JSON.stringify(buildSnapshot())); } catch (e) {}
-    }
-    setStardust(0); setCollection({}); setMastery({}); setEquipped({}); setSeenMilestones({});
-    setStats({ correct: 0, total: 0, best: 0, shines: 0 });
-    if (typeof window !== "undefined" && storage) { try { storage.delete(SAVE_KEY); } catch (e) {} }
+    try { store.writeAux(slotId, "prereset", buildSnapshot()); } catch (e) {}   // 「ひとつ前に もどす」用の ひかえ（バックアップコードの 画面）
+    const fresh = { correct: 0, total: 0, best: 0, shines: 0 };
+    setStardust(0); setCollection({}); setMastery({}); setEquipped({}); setSeenMilestones({}); setStats(fresh);
+    persist({ stardust: 0, collection: {}, mastery: {}, equipped: {}, seenMilestones: {}, stats: fresh });
   };
 
-  const handleExport = () => {
-    SFX.tap(sound);
-    setExportCode(encodeSave(buildSnapshot()));
-    setBackupMsg("");
-  };
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(exportCode);
-      setBackupMsg("コピーしました！どこかに メモして おいてね。");
-    } catch (e) {
-      setBackupMsg("コピーできなかったら、上の はこを ながく タップして じぶんで コピーしてね。");
-    }
-  };
-  const handleRestore = () => {
-    const d = decodeSave(importCode);
-    if (!d) { setBackupMsg("コードが ただしくないみたい。もう一度 たしかめてね。"); return; }
-    if (typeof window !== "undefined" && !window.confirm("今の データの うえに 上書きします。よろしいですか？")) return;
-    const fp = applySnapshot(d);
-    persist({ ...d, grade3: normalizeGrade3(d.grade3), firstPlayedAt: fp });   // grade3 の ない 古い コードでも、いまの 3年生の きろくを のこさない
-    setBackupMsg("もとに 戻しました！");
-  };
-  const handleUndoReset = async () => {
-    if (typeof window === "undefined" || !storage) { setBackupMsg("もどせる データが ないみたい。"); return; }
-    try {
-      const r = await storage.get(RESET_BACKUP_KEY);
-      if (!r || !r.value) { setBackupMsg("もどせる データが ないみたい。"); return; }
-      const d = JSON.parse(r.value);
-      if (!window.confirm("リセットの まえの データに もどします。よろしいですか？")) return;
-      const fp = applySnapshot(d);
-      persist({ ...d, grade3: normalizeGrade3(d.grade3), firstPlayedAt: fp });
-      setBackupMsg("リセットまえの データに もどしました！");
-    } catch (e) { setBackupMsg("もどせる データが ないみたい。"); }
-  };
-
-  // おうちのひとメニュー：この 端末の セーブを すべて けす（リセット前の 控えも ふくむ）
-  const handleWipeAll = () => {
+  // おうちのひとメニュー：この 端末の セーブを すべて けす（スロット ぜんぶ・以前の セーブ・控えも ふくむ）
+  const handleWipeAll = async () => {
     if (wipeText.trim() !== "けす") return;
     if (typeof window === "undefined") return;
-    if (!window.confirm("この 端末の けいさんプリンセスの データを すべて けします。バックアップコードが ないと もとに 戻せません。よろしいですか？")) return;
-    try {
-      const keys = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith("kukumajo:")) keys.push(k);
-      }
-      [SAVE_KEY, RESET_BACKUP_KEY, ...keys].forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
-    } catch (e) {}
+    if (!window.confirm("この 端末の けいさんプリンセスの データを すべて けします（スロット 3つ ぜんぶ）。バックアップコードが ないと もとに 戻せません。よろしいですか？")) return;
+    try { await store.wipeAll(); } catch (e) {}
     window.location.reload();
   };
+
+  /* ---- キャラの 固定と 変更：スロットごとに さいしょの キャラ。★の るいけいが ふしめを こえると 1かいずつ（slotRules.js） ---- */
+  const saveMeta = (patch) => { try { store.updateMeta(slotId, patch); } catch (e) {} };
+  const canChange = canChangeChar(stardust, charChanges);
+  const showChangeNotice = needsChangeNotice(stardust, charChanges, charNotified) && (screen === "title" || screen === "mode" || screen === "group");
+  const ackChangeNotice = () => { const n = charChanges + 1; setCharNotified(n); saveMeta({ charNotified: n }); };
+  const startChange = () => { SFX.tap(sound); setChangeMode(true); setPickChar(null); setScreen("select"); };
+  const confirmPick = () => {
+    const id = pickChar;
+    if (!id) return;
+    SFX.tap(sound);
+    setCharacterId(id); persist({ character: id });
+    if (changeMode) {
+      const n = charChanges + 1, notified = Math.max(charNotified, n);
+      setCharChanges(n); setCharNotified(notified); saveMeta({ charChanges: n, charNotified: notified });
+    }
+    setChangeMode(false); setPickChar(null); setScreen("mode");
+  };
+  // キャラが きまって いる スロットで、かえる つもりが ないのに キャラえらびへ 入らない ように
+  useEffect(() => { if (screen === "select" && characterId && !changeMode) setScreen("title"); }, [screen, characterId, changeMode]);
 
   const equip = (slotKey, itemId) => {
     SFX.tap(sound);
@@ -1652,7 +1596,7 @@ export default function App() {
           <div className="kk-bar">
             {/* 3年生の 画面は 下の「もどる」だけ（答えの ボタンから はなれた ところ）。上は 場所だけ とって ★を まん中に */}
             {screen === "g3unit" || screen === "daily3" || screen === "present" ? <span className="kk-icon-btn kk-icon-spacer" aria-hidden="true">‹ もどる</span> :
-            <button className="kk-icon-btn" onClick={() => { SFX.tap(sound); if (screen === "dressup") setScreen("collection"); else if (screen === "collection") setScreen(q ? "play" : "mode"); else if (screen === "select") setScreen("title"); else if (screen === "daily" || screen === "daily3" || screen === "g3unit" || screen === "present") exitDaily(); else if (screen === "mode") setScreen("select"); else if (screen === "group") setScreen("mode"); else if (screen === "report") setScreen("mode"); else goMenu(); }} aria-label="もどる">‹ もどる</button>}
+            <button className="kk-icon-btn" onClick={() => { SFX.tap(sound); if (screen === "dressup") setScreen("collection"); else if (screen === "collection") setScreen(q ? "play" : "mode"); else if (screen === "select") { if (changeMode) { setChangeMode(false); setPickChar(null); setScreen("mode"); } else setScreen("title"); } else if (screen === "daily" || screen === "daily3" || screen === "g3unit" || screen === "present") exitDaily(); else if (screen === "mode") setScreen("title"); else if (screen === "group") setScreen("mode"); else if (screen === "report") setScreen("mode"); else goMenu(); }} aria-label="もどる">‹ もどる</button>}
             <div className="kk-bar-mid">
               <span className="kk-dust">★ {stardust}</span>
             </div>
@@ -1667,6 +1611,7 @@ export default function App() {
             <h1 className="kk-logo">{TH.appTitle}</h1>
             <p className="kk-sub">{TH.words.titleSub[0]}<br />{TH.words.titleSub[1]}</p>
             <button className="kk-big-btn" onClick={() => { if (ac()) ac().resume && ac().resume(); SFX.tap(sound); setScreen(characterId ? "mode" : "select"); }}>あそぶ ♪</button>
+            {canChange && <button className="kk-text-btn sl-change-btn" onClick={startChange}>🎉 キャラを かえられるよ</button>}
             {characterId && (
               <>
                 <button className="kk-text-btn" onClick={() => { SFX.tap(sound); setScreen("collection"); }}>コレクションを 見る（{collectedCount}/{myItems.length}）</button>
@@ -1676,6 +1621,7 @@ export default function App() {
               </>
             )}
             {/* レーベル名：タイトル画面の いちばん下に 小さく ひかえめに（さわれない ただの 文字） */}
+            <button className="kk-text-btn sl-leave" onClick={() => { SFX.tap(sound); onLeave(); }}>‹ スロットを えらびなおす{meta && meta.name ? `（${meta.name}）` : ""}</button>
             <p className="kk-label">ぴっちキッズラボ</p>
           </div>
         )}
@@ -1683,7 +1629,10 @@ export default function App() {
         {/* ---------- CHARACTER SELECT ---------- */}
         {screen === "select" && (
           <div className="kk-select-screen">
-            <h2 className="kk-h2">だれで あそぶ？</h2>
+            <h2 className="kk-h2">{changeMode ? "どの キャラに かえる？" : "だれで あそぶ？"}</h2>
+            {changeMode
+              ? <div className="sl-select-note">★・ドラゴン・きろくは そのまま。いまの キャラの コーデは とっておくよ</div>
+              : <div className="sl-select-note">さいしょに えらんだ キャラで あそぶよ。★が たまると かえられるように なるよ</div>}
             <ThemePicker value={themeId} onPick={changeTheme} />
             <div className="kk-char-grid">
               {CHARS.map((c) => (
@@ -1691,11 +1640,12 @@ export default function App() {
                   key={c.id}
                   className={"kk-char-card" + (characterId === c.id ? " kk-char-card-active" : "")}
                   style={{ borderColor: themedColor(c.accent) }}
-                  onClick={() => { SFX.tap(sound); setCharacterId(c.id); persist({ character: c.id }); setScreen("mode"); }}
+                  disabled={characterId === c.id}
+                  onClick={() => { SFX.tap(sound); setPickChar(c.id); }}
                 >
                   <div className="kk-char-preview"><c.Comp mood="happy" size={88} /></div>
                   <div className="kk-char-text">
-                    <div className="kk-char-name">{c.label}</div>
+                    <div className="kk-char-name">{c.label}{characterId === c.id && <span className="sl-now-tag">いまの キャラ</span>}</div>
                     <div className="kk-char-title" style={{ color: themedColor(c.accent, "text") }}>{c.title}</div>
                     <div className="kk-char-sub">{c.sub}</div>
                   </div>
@@ -1726,7 +1676,7 @@ export default function App() {
             </div>
 
             <button className="kk-text-btn" onClick={() => { SFX.tap(sound); setScreen("collection"); }}>あつめた {TH.words.collection}を 見る →</button>
-            <button className="kk-text-btn" onClick={() => { SFX.tap(sound); setScreen("select"); }}>ほかの こで あそぶ</button>
+            {canChange && <button className="kk-text-btn sl-change-btn" onClick={startChange}>🎉 キャラを かえられるよ</button>}
             <div className="kk-parentmenu-hint">九九の だんの せってい・バックアップ・プライバシーポリシーは ここ</div>
             <button className="kk-tiny-btn" onClick={() => { SFX.tap(sound); setShowDan((v) => !v); }}>{showDan ? "とじる" : "おうちのひとメニュー"}</button>
             {showDan && (
@@ -1747,35 +1697,8 @@ export default function App() {
 
                 <div className="kk-backup-section">
                   <div className="kk-backup-title">📋 バックアップ</div>
-                  <div className="kk-dan-note">データが きえてしまった時の ために、バックアップコードを とっておけます。コードを どこかに メモしておいてください。</div>
-
-                  <button className="kk-backup-btn" onClick={handleExport}>バックアップコードを 出す</button>
-                  {exportCode && (
-                    <>
-                      <textarea
-                        className="kk-backup-textarea"
-                        readOnly
-                        value={exportCode}
-                        onClick={(e) => e.target.select()}
-                      />
-                      <button className="kk-backup-btn kk-backup-btn-copy" onClick={handleCopy}>コードを コピーする</button>
-                    </>
-                  )}
-
-                  <div className="kk-backup-divider" />
-
-                  <div className="kk-dan-note">コードを もどして、データを ふっかつさせます。</div>
-                  <textarea
-                    className="kk-backup-textarea"
-                    placeholder="ここに バックアップコードを はりつけてね"
-                    value={importCode}
-                    onChange={(e) => setImportCode(e.target.value)}
-                  />
-                  <button className="kk-backup-btn kk-backup-btn-restore" onClick={handleRestore}>この コードで もとに戻す</button>
-
-                  <button className="kk-tiny-btn kk-backup-undo" onClick={handleUndoReset}>うっかり「さいしょから」を おしちゃった時は ここ</button>
-
-                  {backupMsg && <div className="kk-backup-msg">{backupMsg}</div>}
+                  <div className="kk-dan-note">データが きえてしまった時の ために、スロットごとに バックアップコードを とっておけます。コードの がめんは おうちの 方 むけの けいさんを とく と ひらきます。</div>
+                  <button className="kk-backup-btn" onClick={() => { SFX.tap(sound); onOpenBackup(); }}>バックアップコードの がめんへ</button>
                 </div>
 
                 <div className="kk-backup-section kk-privacy-section">
@@ -1787,7 +1710,7 @@ export default function App() {
                     <button className="kk-tiny-btn kk-wipe-open" onClick={() => { SFX.tap(sound); setWipeOpen(true); setWipeText(""); }}>データを すべて けす…</button>
                   ) : (
                     <div className="kk-wipe-panel" role="group" aria-label="データを すべて けす">
-                      <div className="kk-dan-note">おうちの 方へ：ほし・あつめた おしゃれ・コーデ・ドラゴン・まいにちけいさんや 3年生の きろく・テーマなど、この 端末に ある データを すべて けします。「さいしょから」の 控えも けすので、バックアップコードが ないと もとに 戻せません。</div>
+                      <div className="kk-dan-note">おうちの 方へ：ほし・あつめた おしゃれ・コーデ・ドラゴン・まいにちけいさんや 3年生の きろく・テーマなど、この 端末に ある データを すべて けします。スロット 3つ ぜんぶと「さいしょから」の 控え・以前の 保存データも けすので、バックアップコードが ないと もとに 戻せません。</div>
                       <label className="kk-wipe-label">けす ときは、下に「けす」と 入力してください
                         <input className="kk-wipe-input" type="text" value={wipeText} onChange={(e) => setWipeText(e.target.value)} placeholder="けす" autoComplete="off" />
                       </label>
@@ -1799,6 +1722,7 @@ export default function App() {
                 {fmtFirstPlayed(firstPlayedAt) && <div className="kk-first-played">はじめた日: {fmtFirstPlayed(firstPlayedAt)}</div>}
               </div>
             )}
+            <ParentNotice onOpen={() => { SFX.tap(sound); onOpenBackup(); }} />
           </div>
         )}
 
@@ -1821,6 +1745,7 @@ export default function App() {
                 })}
               </div>
               <button className="kk-text-btn" onClick={() => { SFX.tap(sound); setScreen("mode"); }}>‹ どこから はじめよう？ に もどる</button>
+              <ParentNotice onOpen={() => { SFX.tap(sound); onOpenBackup(); }} />
             </div>
           );
         })()}
@@ -2260,6 +2185,38 @@ export default function App() {
         </div>
       )}
 
+      {/* ---------- キャラを かえられる おしらせ（★の ふしめを こえた とき 1かいだけ） ---------- */}
+      {showChangeNotice && !pickChar && (
+        <div className="kk-modal">
+          <div className="kk-modal-card" role="dialog" aria-label="キャラを かえられるよ">
+            <div className="kk-modal-title">🎉 キャラを かえられるよ！</div>
+            <div className="sl-modal-text">★が <b>{CHAR_CHANGE_AT[charChanges]}</b> を こえたよ！<br />すきな キャラに <b>1かい だけ</b> かえられるように なったよ。<br />★も ドラゴンも きろくも そのままだよ。</div>
+            <button className="kk-big-btn" onClick={() => { ackChangeNotice(); startChange(); }}>かえて みる</button>
+            <button className="kk-text-btn" onClick={() => { SFX.tap(sound); ackChangeNotice(); }}>あとで</button>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- キャラの かくにん（はじめて えらぶ とき／かえる とき） ---------- */}
+      {pickChar && (() => {
+        const c = CHARS.find((x) => x.id === pickChar);
+        return (
+          <div className="kk-modal" onClick={() => setPickChar(null)}>
+            <div className="kk-modal-card" role="dialog" aria-label="キャラの かくにん" onClick={(e) => e.stopPropagation()}>
+              <div className="sl-pick-preview"><c.Comp mood="happy" size={110} /></div>
+              <div className="kk-modal-title">{changeMode ? `${c.label}に かえる？` : `${c.label}で あそぶ？`}</div>
+              <div className="sl-modal-text">
+                {changeMode
+                  ? <>★・ドラゴン・きろくは そのまま。いまの キャラの コーデは とっておくよ。もとの キャラに もどしたく なったら もどせるけど、そのときも 1かい つかうよ。</>
+                  : <>さいしょに えらぶと、★が たまる まで かえられないよ。</>}
+              </div>
+              <button className="kk-big-btn" onClick={confirmPick}>{changeMode ? "かえる" : "これに きめる"}</button>
+              <button className="kk-text-btn" onClick={() => { SFX.tap(sound); setPickChar(null); }}>もどる</button>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* ---------- STORY MILESTONE ---------- */}
       <MilestoneModal milestone={storyMilestone} character={charKey} equipped={myEquipped} onClose={closeMilestone} />
     </div>
@@ -2274,7 +2231,7 @@ const STAR_POS = [
 ];
 
 /* ============================ STYLES ==================================== */
-function Style() {
+export function Style() {
   return (
     <style>{`
 .kk-root{

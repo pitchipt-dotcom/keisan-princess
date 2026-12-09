@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import App from "./App.jsx";
+import Root from "./SlotRoot.jsx";
 // フォントは アプリの 中に 同梱（Google Fonts など 外部への 通信を しない ため）
 // src/fonts/ の 中身は Google Fonts が 配っている ファイルと 同じもの（SIL OFL）
 import "./fonts/fonts.css";
@@ -10,7 +10,7 @@ import "./themeColors.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <App />
+    <Root />
   </React.StrictMode>
 );
 
