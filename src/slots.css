@@ -1,0 +1,61 @@
+/* ===== スロット・バックアップ・保護者案内 ===== */
+.sl-notice{width:100%; max-width:400px; margin:22px auto 6px; padding:8px 12px 10px; border-radius:12px; background:rgba(255,255,255,.5); border:1px dashed color-mix(in srgb, var(--lav) 70%, transparent); text-align:left;}
+.sl-notice p{margin:0 0 6px; font-family:'Zen Maru Gothic'; font-weight:700; font-size:11.5px; line-height:1.6; color:var(--plum-soft);}
+.sl-notice-btn{font-family:'Zen Maru Gothic'; font-weight:900; font-size:12px; color:var(--plum); background:#fff; border:1.5px solid color-mix(in srgb, var(--lav) 80%, transparent); border-radius:999px; min-height:36px; padding:6px 14px; cursor:pointer; touch-action:manipulation;}
+
+.sl-wrap{display:flex; flex-direction:column; align-items:center; text-align:center; width:100%; padding-bottom:20px;}
+.sl-lead{font-family:'Zen Maru Gothic'; font-weight:700; font-size:15px; color:var(--plum-soft); margin:0 0 14px;}
+.sl-list{display:flex; flex-direction:column; gap:12px; width:100%; max-width:400px;}
+.sl-card{display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:#fff; border:3px solid var(--lav); border-radius:20px; padding:10px 12px; min-height:92px; cursor:pointer; touch-action:manipulation; box-shadow:0 4px 0 rgba(var(--lav-rgb),.5); color:var(--night); font-family:'Zen Maru Gothic';}
+.sl-card:active{transform:translateY(3px); box-shadow:0 1px 0 rgba(var(--lav-rgb),.5);}
+.sl-card-empty{border-style:dashed; background:rgba(255,255,255,.6);}
+.sl-thumb{flex:0 0 auto; width:68px; height:68px; display:flex; align-items:center; justify-content:center; border-radius:50%; background:color-mix(in srgb, var(--lav) 22%, #fff);}
+.sl-thumb img{width:62px; height:62px; object-fit:contain;}
+.sl-thumb-plus{font-size:30px; color:var(--plum-soft);}
+.sl-info{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px;}
+.sl-num{font-weight:900; font-size:12px; color:var(--plum-soft);}
+.sl-name{font-family:'Mochiy Pop One'; font-size:20px; line-height:1.3; overflow-wrap:anywhere;}
+.sl-meta{font-weight:700; font-size:13px; color:var(--plum-soft);}
+.sl-meta b{color:var(--night);}
+.sl-edit{flex:0 0 auto; font-family:'Zen Maru Gothic'; font-weight:900; font-size:12px; color:var(--plum); background:rgba(255,255,255,.8); border:1.5px solid color-mix(in srgb, var(--lav) 80%, transparent); border-radius:999px; min-height:36px; padding:6px 12px; cursor:pointer; touch-action:manipulation;}
+
+.sl-panel{width:100%; max-width:400px; background:#fff; border:3px solid var(--rose); border-radius:20px; padding:14px; margin-bottom:12px; display:flex; flex-direction:column; gap:10px; align-items:center;}
+.sl-panel h3{margin:0; font-family:'Mochiy Pop One'; font-weight:400; font-size:18px; color:var(--night);}
+.sl-input{width:100%; box-sizing:border-box; font-family:'Mochiy Pop One'; font-size:26px; text-align:center; color:var(--night); border:3px solid var(--lav); border-radius:14px; padding:8px; min-height:56px;}
+.sl-hint{font-family:'Zen Maru Gothic'; font-weight:700; font-size:13px; color:var(--plum-soft); line-height:1.5;}
+
+.sl-select-note{font-family:'Zen Maru Gothic'; font-weight:700; font-size:13px; color:var(--plum-soft); margin:-8px 0 12px; line-height:1.6; max-width:340px;}
+.sl-now-tag{margin-left:6px; font-family:'Zen Maru Gothic'; font-weight:900; font-size:11px; color:#fff; background:var(--rose-deep); border-radius:999px; padding:1px 8px; vertical-align:middle;}
+.kk-char-card:disabled{opacity:.7; cursor:default;}
+.sl-change-btn{font-weight:900; color:var(--rose-deep);}
+.sl-leave{margin-top:6px;}
+.sl-modal-text{font-family:'Zen Maru Gothic'; font-weight:700; font-size:15px; line-height:1.7; color:var(--night); margin:6px 0 14px;}
+.sl-pick-preview{display:flex; justify-content:center; margin-bottom:4px;}
+
+/* バックアップの 画面（保護者むけ） */
+.sl-sec{width:100%; max-width:440px; background:#fff; border-radius:20px; padding:14px; margin:0 0 14px; text-align:left; display:flex; flex-direction:column; gap:10px;}
+.sl-sec h3{margin:0; font-family:'Mochiy Pop One'; font-weight:400; font-size:16px; color:var(--night);}
+.sl-sec p, .sl-sec li{font-family:'Zen Maru Gothic'; font-weight:700; font-size:14px; line-height:1.7; color:var(--plum); margin:0;}
+.sl-row{display:flex; align-items:center; gap:10px; border:2px solid color-mix(in srgb, var(--lav) 70%, transparent); border-radius:14px; padding:8px 10px;}
+.sl-row .sl-info{gap:1px;}
+.sl-row .sl-name{font-size:16px;}
+.sl-btn{font-family:'Zen Maru Gothic'; font-weight:900; font-size:15px; color:#fff; background:var(--rose); border:none; border-radius:999px; min-height:48px; padding:10px 18px; cursor:pointer; touch-action:manipulation; box-shadow:0 3px 0 var(--rose-deep);}
+.sl-btn:disabled{opacity:.45; cursor:default;}
+.sl-btn-sub{color:var(--plum); background:#fff; border:2px solid var(--lav); box-shadow:none;}
+.sl-btn-danger{background:var(--rose-deep); box-shadow:none;}
+.sl-code{width:100%; box-sizing:border-box; min-height:96px; font-family:monospace; font-size:12px; color:var(--night); border:2px solid var(--lav); border-radius:12px; padding:8px; word-break:break-all;}
+.sl-choose{display:flex; flex-direction:column; gap:8px;}
+.sl-choose label{display:flex; align-items:center; gap:10px; border:3px solid var(--lav); border-radius:14px; padding:10px; cursor:pointer; background:#fff; min-height:52px;}
+.sl-choose input{width:22px; height:22px;}
+.sl-choose label.sl-on{border-color:var(--rose); background:color-mix(in srgb, var(--rose) 10%, #fff);}
+.sl-msg{font-family:'Zen Maru Gothic'; font-weight:900; font-size:14px; color:#1F7A5A; line-height:1.6;}
+.sl-msg-ng{color:var(--tc-c0568a);}
+.sl-confirm{border:3px solid var(--rose-deep); border-radius:14px; padding:12px; background:#fff; display:flex; flex-direction:column; gap:10px;}
+.sl-gate{display:flex; flex-direction:column; align-items:center; gap:10px; width:100%; max-width:380px;}
+.sl-gate-q{font-family:'Mochiy Pop One'; font-size:30px; color:var(--night);}
+.sl-gate-in{min-width:5em; text-align:center; background:#fff; border:3px solid var(--rose); border-radius:12px; padding:2px 10px; color:var(--rose-deep);}
+.sl-back{margin-top:6px;}
+
+.sl-wrap .kk-logo{font-size:30px; max-width:none; white-space:nowrap;}
+.sl-btn{white-space:nowrap; padding:10px 14px;}
+.sl-row .sl-btn{flex:0 0 auto;}
